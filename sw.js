@@ -1,4 +1,4 @@
-const CACHE_NAME = "kirakira-pwa-v26-20260629";
+const CACHE_NAME = "kirakira-pwa-v35-20260630";
 const ASSETS = [
   "./",
   "./index.html",

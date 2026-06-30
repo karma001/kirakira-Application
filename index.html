@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>きらきら作例シミュレーター</title>
+<title>きらきら作例シミュレーター ゲーム版</title>
 <meta name="theme-color" content="#ff72ad">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -174,6 +174,17 @@
   .colorChoice option[value="green"]{color:#16a34a}
   .colorChoice option[value="purple"]{color:#9333ea}
   .colorChoice option[value="white"]{color:#64748b}
+  .missionCard{
+    max-width:900px; width:100%; margin:0 auto;
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    padding:10px 12px; border-radius:22px; border:2px solid #ffe0ef;
+    background:linear-gradient(135deg,#fff7fb,#f2fbff);
+    box-shadow:0 6px 16px rgba(74,55,112,.12);
+    font-weight:900; color:#4b3d59;
+  }
+  .missionMain{display:flex;flex-direction:column;gap:2px}
+  .missionTitle{font-size:1.05rem;color:#ff5fa2}
+  .missionText{font-size:.9rem;color:#746981}
   .adultRoundPill{display:none}
   .adultRoundPill.active{display:inline-flex}
   input[type="range"]{accent-color:var(--pink);width:128px;min-height:28px}
@@ -258,9 +269,17 @@
   <div class="topbar">
     <div>
       <h1><span class="bubble">🎠</span>くるっとシミュレーション</h1>
-      <p class="sub">作った形を回転コピーします。色やコピー数を選んで確認できます。</p>
+      <p class="sub">作った形を回転コピーします。お題クリアでバッジをゲットできます。</p>
     </div>
     <button class="soft" onclick="goEditScreen()">◀ もどる</button>
+  </div>
+
+  <div class="missionCard">
+    <div class="missionMain">
+      <div id="missionTitle" class="missionTitle">今日のお題：お花みたいに広げよう 🌸</div>
+      <div id="missionText" class="missionText">まるくふっくら広がると高ポイント！</div>
+    </div>
+    <button class="soft" onclick="nextMission()">🎲 お題をかえる</button>
   </div>
 
   <div class="simControls">
@@ -284,9 +303,7 @@
         <option value="white" selected>白</option>
       </select>
     </span>
-    <label class="pill">
-      <input id="adultMode" type="checkbox" onchange="toggleAdultMode()"> おとなよう
-    </label>
+    <label class="pill"><input id="adultMode" type="checkbox" onchange="toggleAdultMode()"> おとなよう</label>
     <span id="adultRoundPill" class="pill adultRoundPill">角R
       <input id="roundRadius" type="range" min="0" max="120" value="70" step="1" oninput="updateRoundLabel()">
       <span id="roundRadiusLabel" class="rangeValue">70px</span>
@@ -329,18 +346,44 @@ const SIM_COLORS = {
   purple: "#9333ea",
   white: "#ffffff"
 };
+const COLOR_NAMES = {red:"赤", blue:"青", yellow:"黄", green:"緑", purple:"紫", white:"白"};
 function pointColor(i){ return POINT_COLORS[((i % POINT_COLORS.length) + POINT_COLORS.length) % POINT_COLORS.length]; }
+function selectedSimColorKey(){ return document.getElementById("simColor")?.value || "blue"; }
+function selectedBijouColorKey(){ return document.getElementById("bijouColor")?.value || "white"; }
 function selectedSimColor(){
-  const key = document.getElementById("simColor")?.value || "blue";
+  const key = selectedSimColorKey();
   return SIM_COLORS[key] || SIM_COLORS.blue;
 }
 function selectedBijouColor(){
-  const key = document.getElementById("bijouColor")?.value || "white";
+  const key = selectedBijouColorKey();
   return SIM_COLORS[key] || SIM_COLORS.white;
 }
 function selectedBijouName(){
   const sel = document.getElementById("bijouColor");
   return sel?.options?.[sel.selectedIndex]?.textContent || "白";
+}
+function colorNameFromKey(key){ return COLOR_NAMES[key] || "青"; }
+function luckyColorResult(simKey, bijouKey){
+  const combo = `${simKey}:${bijouKey}`;
+  const combos = {
+    "blue:white":   {color:"青", type:"こおりのお姫さま", comment:"すずしくキラッと光る、とうめい感のあるデザイン！"},
+    "purple:white": {color:"紫", type:"夜空のまほう", comment:"夜空みたいにきらきらした、少し大人っぽいデザイン！"},
+    "red:yellow":  {color:"赤", type:"げんきな太陽", comment:"ぱっと明るくて、元気いっぱいのデザイン！"},
+    "green:yellow":{color:"緑", type:"森の妖精", comment:"やさしく自然な感じで、ふんわりかわいいデザイン！"},
+    "red:white":   {color:"赤", type:"いちごミルク", comment:"あまくてかわいい、リボンみたいなデザイン！"},
+    "blue:yellow": {color:"黄", type:"青空スマイル", comment:"青空に星が光るみたいな、明るいデザイン！"},
+    "purple:yellow":{color:"紫", type:"ゆめかわスター", comment:"まほうの星みたいに、ゆめかわなデザイン！"},
+    "green:white": {color:"緑", type:"ミントジュエル", comment:"さわやかで透明感のある、ミントみたいなデザイン！"},
+    "yellow:white":{color:"黄", type:"おひさまパール", comment:"やさしい光が広がる、明るいデザイン！"}
+  };
+  const fallback = {
+    red:    {color:"赤", type:"リボンヒロイン", comment:"かわいく目立つ、主役っぽいデザイン！"},
+    blue:   {color:"青", type:"きらめきブルー", comment:"すっきりきれいな、宝石みたいなデザイン！"},
+    yellow: {color:"黄", type:"おひさまスマイル", comment:"明るくて楽しい、にこにこデザイン！"},
+    green:  {color:"緑", type:"森のジュエル", comment:"やさしくてナチュラルなデザイン！"},
+    purple: {color:"紫", type:"まほうのリボン", comment:"少しふしぎで、まほうっぽいデザイン！"}
+  };
+  return combos[combo] || fallback[simKey] || fallback.blue;
 }
 function selectedRoundRadius(){
   const adult = document.getElementById("adultMode")?.checked;
@@ -363,12 +406,8 @@ function toggleAdultMode(){
   const pill = document.getElementById("adultRoundPill");
   const slider = document.getElementById("roundRadius");
   if(pill) pill.classList.toggle("active", !!adult);
-  if(!adult && slider){
-    slider.value = 70;
-    updateRoundLabel();
-  }else{
-    updateRoundLabel();
-  }
+  if(!adult && slider) slider.value = 70;
+  updateRoundLabel();
 }
 
 let view = {cx: 0.75, cy: 0.433, scale: 120};
@@ -721,6 +760,150 @@ function rotateAround(P, O, deg){
   const dx = P.x - O.x, dy = P.y - O.y;
   return {name:P.name, idx:P.idx, x:O.x + dx*c - dy*s, y:O.y + dx*s + dy*c};
 }
+const GAME_MISSIONS = [
+  {id:"flower", emoji:"🌸", title:"お花みたいに広げよう", text:"まるくふっくら広がると高ポイント！"},
+  {id:"mirror", emoji:"🦋", title:"左右そっくりにしよう", text:"左右の形がそろうとチョウチョバッジ！"},
+  {id:"round", emoji:"💮", title:"まるいもようにしよう", text:"円の中をたっぷり塗れると高ポイント！"},
+  {id:"jewel", emoji:"💎", title:"ジュエルデザインにしよう", text:"色とビジューでキラキラにしよう！"},
+  {id:"star", emoji:"⭐", title:"星みたいにコピーしよう", text:"コピー数5か6で星バッジをねらおう！"}
+];
+let currentMissionIndex = 0;
+try{ currentMissionIndex = Number(localStorage.getItem("kirakira_mission_index") ?? 0) || 0; }catch(e){ currentMissionIndex = 0; }
+function currentMission(){ return GAME_MISSIONS[((currentMissionIndex % GAME_MISSIONS.length)+GAME_MISSIONS.length)%GAME_MISSIONS.length]; }
+function updateMissionCard(){
+  const m = currentMission();
+  const title = document.getElementById("missionTitle");
+  const text = document.getElementById("missionText");
+  if(title) title.textContent = `今日のお題：${m.title} ${m.emoji}`;
+  if(text) text.textContent = m.text;
+}
+function nextMission(){
+  currentMissionIndex = (currentMissionIndex + 1) % GAME_MISSIONS.length;
+  try{ localStorage.setItem("kirakira_mission_index", String(currentMissionIndex)); }catch(e){}
+  updateMissionCard();
+  const st = document.getElementById("simStatus");
+  if(st) st.textContent = `お題を変えました：${currentMission().title}。✨ スタートしてね。`;
+}
+function pointInPolygon(P, poly){
+  let inside = false;
+  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const a=poly[i], b=poly[j];
+    const crosses = ((a.y > P.y) !== (b.y > P.y));
+    if(crosses){
+      const xAtY = (b.x-a.x) * (P.y-a.y) / ((b.y-a.y) || EPS) + a.x;
+      if(P.x < xAtY) inside = !inside;
+    }
+  }
+  return inside;
+}
+function occupiedBySimulation(snapshot, x, y){
+  const P={x,y};
+  for(const unit of snapshot.units){
+    if(unit.pts.length >= 3 && pointInPolygon(P, unit.pts)) return true;
+  }
+  return false;
+}
+function scoreRank(score){
+  if(score >= 95) return "S";
+  if(score >= 85) return "A";
+  if(score >= 70) return "B";
+  if(score >= 55) return "C";
+  return "D";
+}
+function mirrorPointAroundAxis(O, dx, dy, angleRad){
+  const ux = Math.cos(angleRad), uy = Math.sin(angleRad);
+  const t = dx*ux + dy*uy;
+  return {x:O.x + 2*t*ux - dx, y:O.y + 2*t*uy - dy};
+}
+function symmetryScoreForAxis(snapshot, samples, angleRad){
+  let union=0, intersection=0;
+  const O = snapshot.O;
+  for(const s of samples){
+    const reflected = mirrorPointAroundAxis(O, s.dx, s.dy, angleRad);
+    const other = occupiedBySimulation(snapshot, reflected.x, reflected.y);
+    if(s.occ || other){
+      union++;
+      if(s.occ && other) intersection++;
+    }
+  }
+  return union ? Math.round(100 * intersection / union) : 100;
+}
+function bestMirrorSymmetry(snapshot, samples){
+  // 画面の上下左右ではなく、Aを通る対称軸を探す。
+  // 0〜180度を少しずつ試し、いちばん左右がそろう軸を「左右対称」とする。
+  let best = {score:-1, angle:0};
+  for(let deg=0; deg<180; deg+=3){
+    const score = symmetryScoreForAxis(snapshot, samples, deg * Math.PI / 180);
+    if(score > best.score) best = {score, angle:deg * Math.PI / 180};
+  }
+  // いったん見つけた近辺を1度刻みで詰める。
+  const centerDeg = best.angle * 180 / Math.PI;
+  for(let deg=centerDeg-4; deg<=centerDeg+4; deg+=1){
+    const norm = ((deg % 180) + 180) % 180;
+    const score = symmetryScoreForAxis(snapshot, samples, norm * Math.PI / 180);
+    if(score > best.score) best = {score, angle:norm * Math.PI / 180};
+  }
+  return best;
+}
+function calculateGameResult(snapshot){
+  const O = snapshot.O;
+  const maxR = Math.max(...snapshot.allRot.map(p=>Math.hypot(p.x-O.x, p.y-O.y)), EPS);
+  const sampleN = 59;
+  let occupiedCount=0, totalCircleCount=0;
+  const samples=[];
+  for(let iy=0; iy<sampleN; iy++){
+    const y = O.y - maxR + 2*maxR*iy/(sampleN-1);
+    for(let ix=0; ix<sampleN; ix++){
+      const x = O.x - maxR + 2*maxR*ix/(sampleN-1);
+      const dx=x-O.x, dy=y-O.y;
+      if(Math.hypot(dx,dy) > maxR) continue;
+      totalCircleCount++;
+      const occ = occupiedBySimulation(snapshot,x,y);
+      if(occ) occupiedCount++;
+      samples.push({x,y,dx,dy,occ});
+    }
+  }
+
+  const mirror = bestMirrorSymmetry(snapshot, samples);
+  const leftRight = mirror.score;
+  // 上下対称は、見つけた左右対称軸に対して90度回した軸で見る。
+  // これで「画面の上半分/下半分」ではなく、デザイン自身の向きに合わせて判定する。
+  const upDown = symmetryScoreForAxis(snapshot, samples, mirror.angle + Math.PI/2);
+
+  const fillRatio = totalCircleCount ? occupiedCount/totalCircleCount : 0;
+  // 円内の塗りつぶし率。20%程度を満点寄りにして、細い松葉状は低くなる。
+  const circleFill = Math.round(clamp(fillRatio / 0.20, 0, 1) * 100);
+  let baseScore = Math.round(leftRight*0.30 + upDown*0.30 + circleFill*0.40);
+  const mission = currentMission();
+  let missionScore = baseScore;
+  if(mission.id === "flower" || mission.id === "round") missionScore = Math.round(circleFill*0.62 + leftRight*0.19 + upDown*0.19);
+  if(mission.id === "mirror") missionScore = Math.round(leftRight*0.55 + upDown*0.30 + circleFill*0.15);
+  if(mission.id === "star"){
+    const countBonus = (snapshot.n === 5 || snapshot.n === 6) ? 100 : (snapshot.n >= 4 && snapshot.n <= 8 ? 75 : 45);
+    missionScore = Math.round(countBonus*0.42 + leftRight*0.20 + upDown*0.18 + circleFill*0.20);
+  }
+  if(mission.id === "jewel"){
+    const jewelBonus = snapshot.bijouName === "白" ? 92 : 84;
+    missionScore = Math.round(jewelBonus*0.22 + baseScore*0.78);
+  }
+  const total = clamp(Math.round(missionScore),0,100);
+  const lucky = luckyColorResult(snapshot.simKey, snapshot.bijouKey);
+  const badges = [];
+  if(circleFill >= 72) badges.push("🌸 お花バッジ");
+  if(leftRight >= 88) badges.push("🦋 チョウチョバッジ");
+  if(upDown >= 88) badges.push("💮 まんなかバッジ");
+  if(snapshot.n === 5 || snapshot.n === 6) badges.push("⭐ 星バッジ");
+  if((snapshot.color === SIM_COLORS.blue || snapshot.color === SIM_COLORS.purple) && snapshot.bijouName === "白") badges.push("🌙 夜空バッジ");
+  if(total >= 90) badges.push("👑 プリンセスバッジ");
+  if(!badges.length) badges.push("💎 ジュエル見習いバッジ");
+  const titles = total >= 95 ? "きらきらプリンセス" : total >= 85 ? "ジュエルデザイナー" : total >= 70 ? "お花のまほうつかい" : total >= 55 ? "ふしぎなアート職人" : "ひみつのデザイナー";
+  let comment = "とてもかわいい形になったよ！";
+  if(circleFill < 45) comment = "もう少し横に広げると、お花みたいにふっくらするよ！";
+  else if(leftRight < 65) comment = "左右がそろうと、もっとチョウチョみたいに見えるよ！";
+  else if(upDown < 65) comment = "上と下の広がりをそろえると、もっときれいになるよ！";
+  else if(total >= 90) comment = "バランスばっちり！すごくきれいなデザイン！";
+  return {mission, total, rank:scoreRank(total), title:titles, badges, comment, lucky, leftRight, upDown, circleFill, fillRatio, mirrorAngleDeg:Math.round(mirror.angle*180/Math.PI)};
+}
 function readSimulationSnapshot(){
   const pts = allPoints().map(p => ({...p}));
   if(pts.length < 2) return null;
@@ -731,8 +914,11 @@ function readSimulationSnapshot(){
   n = clamp(n,1,72);
   document.getElementById("simCount").value = n;
   const offset = 0; // はじまり角は表示せず、0度固定
+  const simKey = selectedSimColorKey();
+  const bijouKey = selectedBijouColorKey();
   const color = selectedSimColor();
   const bijouColor = selectedBijouColor();
+  const simName = colorNameFromKey(simKey);
   const bijouName = selectedBijouName();
   const roundRadius = selectedRoundRadius();
 
@@ -753,10 +939,18 @@ function readSimulationSnapshot(){
   const spany=Math.max(1e-9, maxy-miny);
   const scale=Math.min((SIM_W-2*pad)/spanx, (SIM_H-2*pad)/spany);
   const cx=(minx+maxx)/2, cy=(miny+maxy)/2;
-  return {pts, originIndex, O, n, offset, color, bijouColor, bijouName, roundRadius, units, allRot, scale, cx, cy};
+  const snapshot = {pts, originIndex, O, n, offset, simKey, bijouKey, color, bijouColor, simName, bijouName, roundRadius, units, allRot, scale, cx, cy};
+  snapshot.game = calculateGameResult(snapshot);
+  return snapshot;
 }
 function simMap(snapshot, p){
-  return { X:SIM_W/2 + (p.x-snapshot.cx)*snapshot.scale, Y:SIM_H/2 - (p.y-snapshot.cy)*snapshot.scale };
+  const mul = snapshot.renderScaleMul ?? 1;
+  const centerX = snapshot.renderCenterX ?? SIM_W/2;
+  const centerY = snapshot.renderCenterY ?? SIM_H/2;
+  return {
+    X:centerX + (p.x-snapshot.cx)*snapshot.scale*mul,
+    Y:centerY - (p.y-snapshot.cy)*snapshot.scale*mul
+  };
 }
 function drawSimText(text){
   const sim = document.getElementById("simSvg");
@@ -1004,14 +1198,119 @@ function drawJewel(sim, snapshot, center, p){
   flash.textContent = "✦";
   sim.appendChild(flash);
 }
+function drawGamePanel(sim, snapshot){
+  const game = snapshot.game;
+  if(!game) return;
+  const g=document.createElementNS(SVG_NS,"g");
+  g.setAttribute("class","blastHint");
+
+  const badgeLines = [];
+  let line = "";
+  for(const b of game.badges){
+    const add = line ? ` / ${b}` : b;
+    if((line + add).length > 16 && line){
+      badgeLines.push(line);
+      line = b;
+    }else{
+      line += add;
+    }
+  }
+  if(line) badgeLines.push(line);
+  // お題は画面上部に出ているので、結果パネルでは再掲しない。
+  // 最下段が見切れないよう、表示行数から必要高さを計算する。
+  const panelH = 236 + Math.max(0, badgeLines.length-1) * 22;
+
+  const rect=document.createElementNS(SVG_NS,"rect");
+  rect.setAttribute("x","14"); rect.setAttribute("y","14");
+  rect.setAttribute("width","334"); rect.setAttribute("height",String(panelH));
+  rect.setAttribute("rx","18");
+  rect.setAttribute("fill","rgba(255,255,255,.94)");
+  rect.setAttribute("stroke", snapshot.color);
+  rect.setAttribute("stroke-width","3");
+  g.appendChild(rect);
+
+  const title=document.createElementNS(SVG_NS,"text");
+  title.setAttribute("x","32"); title.setAttribute("y","46");
+  title.setAttribute("font-size","20"); title.setAttribute("font-weight","900");
+  title.setAttribute("fill",snapshot.color);
+  title.textContent = `${game.mission.emoji} ${game.title}  ${game.total}点`;
+  g.appendChild(title);
+
+  const get=document.createElementNS(SVG_NS,"text");
+  get.setAttribute("x","32"); get.setAttribute("y","76");
+  get.setAttribute("font-size","15"); get.setAttribute("font-weight","900");
+  get.setAttribute("fill","#9a6b82");
+  get.textContent = "ゲットしたバッジ";
+  g.appendChild(get);
+
+  badgeLines.forEach((txt,idx)=>{
+    const badge=document.createElementNS(SVG_NS,"text");
+    badge.setAttribute("x","32"); badge.setAttribute("y",String(102 + idx*22));
+    badge.setAttribute("font-size","16"); badge.setAttribute("font-weight","900");
+    badge.setAttribute("fill","#4b3d59");
+    badge.textContent = txt;
+    g.appendChild(badge);
+  });
+  const yBase = 104 + badgeLines.length*22;
+
+  const metric=document.createElementNS(SVG_NS,"text");
+  metric.setAttribute("x","32"); metric.setAttribute("y",String(yBase + 8));
+  metric.setAttribute("font-size","14"); metric.setAttribute("font-weight","900");
+  metric.setAttribute("fill","#4b3d59");
+  metric.textContent = `左右${game.leftRight} / 上下${game.upDown} / ふっくら${game.circleFill}`;
+  g.appendChild(metric);
+
+  const lucky=document.createElementNS(SVG_NS,"text");
+  lucky.setAttribute("x","32"); lucky.setAttribute("y",String(yBase + 34));
+  lucky.setAttribute("font-size","15"); lucky.setAttribute("font-weight","900");
+  lucky.setAttribute("fill",snapshot.color);
+  lucky.textContent = `ラッキーカラー：${game.lucky.color}`;
+  g.appendChild(lucky);
+
+  const type=document.createElementNS(SVG_NS,"text");
+  type.setAttribute("x","32"); type.setAttribute("y",String(yBase + 58));
+  type.setAttribute("font-size","15"); type.setAttribute("font-weight","900");
+  type.setAttribute("fill",snapshot.color);
+  type.textContent = `${game.lucky.type}タイプ`;
+  g.appendChild(type);
+
+  const comment=document.createElementNS(SVG_NS,"text");
+  comment.setAttribute("x","32"); comment.setAttribute("y",String(yBase + 84));
+  comment.setAttribute("font-size","13"); comment.setAttribute("font-weight","850");
+  comment.setAttribute("fill","#746981");
+  comment.textContent = game.lucky.comment;
+  g.appendChild(comment);
+
+  const hint=document.createElementNS(SVG_NS,"text");
+  hint.setAttribute("x","32"); hint.setAttribute("y",String(yBase + 108));
+  hint.setAttribute("font-size","13"); hint.setAttribute("font-weight","800");
+  hint.setAttribute("fill","#746981");
+  hint.textContent = game.comment;
+  g.appendChild(hint);
+
+  sim.appendChild(g);
+}
 
 function drawSimulationFrame(snapshot, elapsed, totalMs){
   const sim = document.getElementById("simSvg");
   if(!sim) return;
   sim.innerHTML = "";
   addSvgDefs(sim, snapshot);
+
+  // 完成後は結果パネル用の左側スペースを空けて、作品を右へ寄せる。
+  const resultP = easeInOutCubic(clamp((elapsed - (totalMs - 900)) / 560, 0, 1));
+  const xs = snapshot.allRot.map(p=>p.x), ys = snapshot.allRot.map(p=>p.y);
+  const widthPx = Math.max(1, (Math.max(...xs)-Math.min(...xs)) * snapshot.scale);
+  const heightPx = Math.max(1, (Math.max(...ys)-Math.min(...ys)) * snapshot.scale);
+  const leftResultArea = 370;
+  const finalCenterX = (leftResultArea + SIM_W) / 2 + 10;
+  const finalScaleMul = clamp(Math.min(1, (SIM_W-leftResultArea-36)/widthPx, (SIM_H-70)/heightPx), 0.52, 1);
+  snapshot.renderScaleMul = 1 + (finalScaleMul - 1) * resultP;
+  snapshot.renderCenterX = SIM_W/2 + (finalCenterX - SIM_W/2) * resultP;
+  snapshot.renderCenterY = SIM_H/2;
+
   const center = simMap(snapshot, snapshot.O);
-  const maxR = Math.max(...snapshot.allRot.map(p=>Math.hypot(p.x-snapshot.O.x, p.y-snapshot.O.y))) * snapshot.scale;
+  const maxR = Math.max(...snapshot.allRot.map(p=>Math.hypot(p.x-snapshot.O.x, p.y-snapshot.O.y))) * snapshot.scale * snapshot.renderScaleMul;
   drawBurstBackground(sim, snapshot, center, elapsed, totalMs, maxR);
 
   if(Number.isFinite(maxR) && maxR > 0){
@@ -1041,8 +1340,9 @@ function drawSimulationFrame(snapshot, elapsed, totalMs){
   drawJewel(sim, snapshot, center, jp);
 
   if(elapsed > totalMs - 900){
+    drawGamePanel(sim, snapshot);
     const label=document.createElementNS(SVG_NS,"text");
-    label.setAttribute("x",SIM_W/2);
+    label.setAttribute("x", snapshot.renderCenterX ?? SIM_W/2);
     label.setAttribute("y",SIM_H-28);
     label.setAttribute("text-anchor","middle");
     label.setAttribute("font-size","20");
@@ -1058,7 +1358,7 @@ function runSimulation(){
   if(simAnimationId !== null){ cancelAnimationFrame(simAnimationId); simAnimationId = null; }
   simHasResult = true;
   const st = document.getElementById("simStatus");
-  if(st) st.textContent = `スタート！ まんなかから ${snapshot.n}こに広がります...`;
+  if(st) st.textContent = `スタート！ ${snapshot.game.mission.title}にチャレンジ中...`;
   const introMs = 360;
   const staggerMs = Math.max(42, Math.min(125, 820 / Math.max(1, snapshot.n)));
   const unitMs = 520;
@@ -1072,7 +1372,7 @@ function runSimulation(){
     }else{
       drawSimulationFrame(snapshot, totalMs, totalMs);
       simAnimationId = null;
-      if(st) st.textContent = `完成！ ${snapshot.n}こコピーしました。中央ビジューは${snapshot.bijouName}。角Rは${Math.round(snapshot.roundRadius)}pxです。`;
+      if(st) st.textContent = `完成！ ${snapshot.game.total}点・${snapshot.game.title}。${snapshot.game.badges.join(" / ")} ゲット！ ラッキーカラーは${snapshot.game.lucky.color}。`;
     }
   }
   drawSimulationFrame(snapshot, 0, totalMs);
@@ -1087,6 +1387,7 @@ svg.addEventListener("pointercancel", svgPointerUp, {passive:false});
 
 syncOriginSelect();
 toggleAdultMode();
+updateMissionCard();
 drawAll();
 drawSimText("✨ スタート を押してね");
 setStatus("点をドラッグして、形を作ります。選んだ点は大きな輪で表示されます。");
